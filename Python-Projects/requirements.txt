@@ -1,0 +1,5 @@
+numpy
+pandas
+scikit-learn
+Flask>=3,<4
+google-genai>=1

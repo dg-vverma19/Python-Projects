@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swamp Chat · Shrek Bot</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#112d25;color:#f6f5dd;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100dvh;padding:18px;background-image:radial-gradient(ellipse at 15% 0%,#285240,transparent 55%)}
+main{width:min(780px,100%);height:min(850px,94dvh);display:flex;flex-direction:column;min-width:0}
+header,form,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:8px 2px 20px}
+strong{font: bold 23px Georgia,serif}
+strong span{color:#dcf38c}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #a6c4ad66;border-radius:24px;background:transparent;padding:9px 15px;font-size:14px}
+button:hover{background:#ffffff16}button:disabled{opacity:.55;cursor:wait}
+section{flex:1;min-height:0;background:#f6f4e7;color:#19392b;border-radius:24px;display:flex;flex-direction:column;overflow:hidden}
+#log{overflow:auto;flex:1;padding:clamp(15px,4vw,36px)}
+#intro{text-align:center;padding:clamp(8px,6vh,64px) 0 10px}
+.mark{display:inline-grid;place-items:center;border-radius:50%;background:#dae99b;width:68px;height:68px;font-size:34px}
+h1{font: bold clamp(30px,5vw,48px)/1.1 Georgia,serif;letter-spacing:-1.5px;margin:20px 0 12px}
+p{margin:0 auto;max-width:410px;color:#536658}
+.prompts{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:26px 0 12px}
+.prompts button{border-color:#afc1a6;background:#fffdf6}.prompts button:hover{background:#e6efc1}
+.msg{width:fit-content;max-width:86%;margin:6px 0 18px;padding:12px 17px;background:white;border-radius:18px 18px 18px 4px;overflow-wrap:anywhere;white-space:pre-wrap}
+.mine{margin-left:auto;background:#204b39;color:white;border-radius:18px 18px 4px}
+.error{background:#ffdfce;color:#82361e}
+form{background:white;margin:12px;border:1px solid #c9d0bd;border-radius:18px;padding:10px}
+textarea{resize:none;flex:1;min-width:0;border:none;padding:8px;line-height:1.4;background:white}
+form button{background:#204b39;color:white;font-weight:bold;padding:12px 18px}form button:hover{background:#30694c}
+small{font-size:12px;color:#c4d7c6;text-align:center;display:block;margin-top:12px}
+:focus-visible{outline:3px solid #b78a24;outline-offset:2px}
+@media(max-width:500px){body{padding:10px}main{height:96dvh}header{padding-bottom:12px}#intro{padding-top:15px}.prompts{margin-top:16px}form{gap:4px;margin:8px}form button{padding:10px 14px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Swamp<span> Chat</span></strong><button id="clear">Clear chat</button></header>
+<section aria-label="Chat">
+<div id="log" role="log" aria-live="polite">
+<div id="intro">
+<div class="mark" aria-hidden="true">🌿</div>
+<h1>Welcome to the swamp.</h1>
+<p>Ask Shrek a question, get a little advice, or find out what passes for a joke around here.</p>
+<div class="prompts">
+<button>Tell me a swamp joke</button>
+<button>Explain Python like an ogre</button>
+<button>What's for dinner?</button>
+</div>
+</div>
+</div>
+<form><textarea aria-label="Message" rows="1" placeholder="Ask Shrek anything…" maxlength="2000" required></textarea><button id="send">Send ↑</button></form>
+</section>
+<small>Each message goes to Gemini separately. Avoid sharing private information.</small>
+</main>
+<script>
+const $ = selector => document.querySelector(selector);
+const form=$('form'), input=$('textarea'), log=$('#log'), intro=$('#intro');
+function bubble(text,kind=''){
+ const node=document.createElement('div');
+ node.className='msg '+kind;
+ node.textContent=text;
+ log.append(node);
+ log.scrollTop=log.scrollHeight;
+ return node;
+}
+$('#clear').onclick=()=>{log.replaceChildren(intro);intro.hidden=false;input.value='';input.focus()};
+document.querySelectorAll('.prompts button').forEach(b=>b.onclick=()=>{input.value=b.textContent;form.requestSubmit()});
+input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}};
+form.onsubmit=async e=>{
+ e.preventDefault();
+ const message=input.value.trim();
+ if(!message||$('#send').disabled)return;
+ intro.hidden=true;
+ bubble(message,'mine');
+ input.value='';
+ $('#send').disabled=$('#clear').disabled=true;
+ const reply=bubble('Thinking…');
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),45000);
+ try{
+  const response=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message}),signal:controller.signal});
+  const data=await response.json();
+  reply.textContent=data.reply;
+  if(!response.ok)reply.classList.add('error');
+ }catch{
+  reply.textContent='Could not reach the chatbot. Check the local server and try again.';
+  reply.classList.add('error');
+ }finally{
+  clearTimeout(timer);
+  $('#send').disabled=$('#clear').disabled=false;
+  log.scrollTop=log.scrollHeight;
+  input.focus();
+ }
+};
+</script>
+</body>
+</html>
